@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=MachScout/MacRein out=build/release
+# git may have no login for github.com on this Mac, but gh has one.
+git() { command git -c credential.helper= -c credential.helper='!gh auth git-credential' "$@"; }
 fail() { echo "publish.sh: $*" >&2; exit 1; }
 version=$(sed -nE 's/^let version = "(.*)"$/\1/p' Sources/macrein/main.swift)
 zip=macrein-$version.zip
