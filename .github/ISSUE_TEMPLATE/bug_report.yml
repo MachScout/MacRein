@@ -1,0 +1,22 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version of MacRein
+      description: "`macrein --version`"
+    validations: { required: true }
+  - type: input
+    id: systems
+    attributes:
+      label: macOS on this Mac and on the other one
+      placeholder: "27.3 here, 27.3.1 in a VM"
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. The text of the error helps most. Look through it first; it may hold private names and addresses.
+    validations: { required: true }
