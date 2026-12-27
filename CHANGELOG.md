@@ -10,8 +10,6 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 - `macrein` is one file now. The folder `rootshellVNC_rootshellVNC.bundle` is gone, and the program can be copied or moved by itself. After an
   update from 1.0.0 that folder can be deleted.
-- All messages are in English now. The bundle had translations into 25 languages for the texts of rootshell-vnc, mostly errors of the
-  connection and of file transfers, so these could come in the language of this Mac. The messages of MacRein itself were always in English.
 
 ### Fixed
 
