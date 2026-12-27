@@ -11,6 +11,10 @@ let package = Package(
     dependencies: [
         .package(path: "Vendor/rootshell-vnc"),
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", exact: "1.0.0"),
+        // The last version whose DequeModule, a part of swift-nio, needs no libswiftCompatibilitySpan.dylib. macOS 15
+        // does not have that library. It can go when macOS 15 is no longer supported, or when release.sh finds no
+        // such library without it. See also scripts/release-flags.sh.
+        .package(url: "https://github.com/apple/swift-collections.git", exact: "1.3.0"),
         // For the SRP server of the tests; the vendored library uses it already.
         .package(url: "https://github.com/attaswift/BigInt.git", from: "5.3.0"),
     ],
@@ -34,7 +38,10 @@ let package = Package(
             dependencies: [
                 "ScreenSharingCore",
                 .product(name: "BigInt", package: "BigInt"),
+                // Not used. SwiftPM warns about a dependency that no target names.
+                .product(name: "DequeModule", package: "swift-collections"),
                 .product(name: "MCP", package: "swift-sdk"),
+                .product(name: "rootshellVNC", package: "rootshell-vnc"),
                 .product(name: "RFBTransport", package: "rootshell-vnc"),
                 .product(name: "RFBProtocol", package: "rootshell-vnc"),
             ]),

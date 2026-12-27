@@ -89,7 +89,6 @@ let package = Package(
         .target(
             name: "rootshellVNC",
             dependencies: ["RFBProtocol", "RFBTransport", "RFBRendering"],
-            resources: [.process("Resources")],
             swiftSettings: [.swiftLanguageMode(.v6)] + debugSwiftOptimization
         ),
 

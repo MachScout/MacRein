@@ -12,7 +12,7 @@ description: Take a new version of rootshell-vnc into Vendor/ and keep the chang
 
    ```bash
    git fetch https://github.com/kitknox/rootshell-vnc.git <old> <new>
-   git diff --binary <old> <new> -- . ':!Examples' ':!Packages' ':!Tools' | git apply --3way --directory=Vendor/rootshell-vnc
+   git diff --binary <old> <new> -- . ':!Examples' ':!Packages' ':!Tools' ':!Sources/rootshellVNC/Resources' | git apply --3way --directory=Vendor/rootshell-vnc
    ```
 
 3. Solve conflicts so that every change in `Vendor/README.md` still holds. The strict checks of login, encryption and files must not get weaker.

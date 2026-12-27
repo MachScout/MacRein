@@ -5,7 +5,8 @@
 # Application or Apple Development one is taken.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-swift build -c release --product macrein
+. scripts/release-flags.sh
+swift build -c release --product macrein "${release_flags[@]}"
 bin="$(swift build -c release --show-bin-path)/macrein"
 identity="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning |
   sed -nE 's/.*"((Developer ID Application|Apple Development): .*)"/\1/p' | sort -r | head -1)}"

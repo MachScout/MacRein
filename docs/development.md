@@ -11,8 +11,7 @@ scripts/build.sh
 ```
 
 prints the path of the program. It is signed with a certificate from your Keychain if there is one, so that the Keychain knows the program
-again after the next build; `SIGN_IDENTITY` names another certificate. Leave the program in the build folder: it needs the `.bundle` folder
-next to it.
+again after the next build; `SIGN_IDENTITY` names another certificate.
 
 ## Checks
 

@@ -3,7 +3,7 @@ import Foundation
 import MCP
 import ScreenSharingCore
 
-let version = "1.0.0"
+let version = "1.1.0"
 let usage = """
     MacRein: an MCP server for the Screen Sharing built into macOS.
 

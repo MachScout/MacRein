@@ -27,8 +27,7 @@ the built-in Screen Sharing. There is no daemon, and nothing to install on the r
 You need macOS 15 or later on this Mac, an MCP client that starts local servers (stdio), and a connection to the remote Mac (TCP port 5900).
 
 1. On the remote Mac turn on *System Settings → General → Sharing → Screen Sharing* and allow the user.
-2. Unpack the [release](https://github.com/MachScout/MacRein/releases), keep `macrein` next to its `.bundle` folder, and open Terminal
-   there. Or [build it](https://github.com/MachScout/MacRein/blob/master/docs/development.md).
+2. Unpack the [release](https://github.com/MachScout/MacRein/releases), and open Terminal there. Or [build it](https://github.com/MachScout/MacRein/blob/master/docs/development.md).
 3. Add the Mac with its address and user. Before you accept its key,
    [compare the fingerprint](https://github.com/MachScout/MacRein/blob/master/docs/guide/security.md#comparing-the-key) on the Mac itself.
 

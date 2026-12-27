@@ -4,6 +4,21 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+## 1.1.0 — 2026-12-27
+
+### Changed
+
+- `macrein` is one file now. The folder `rootshellVNC_rootshellVNC.bundle` is gone, and the program can be copied or moved by itself. After an
+  update from 1.0.0 that folder can be deleted.
+- Messages that come from the library for the protocol are always in English.
+
+### Fixed
+
+- 1.0.0 did not start on macOS 15: it ended at once with "Library not loaded: @rpath/libswiftCompatibilitySpan.dylib". This version starts there.
+  Seen on macOS 15.6.1 with Apple silicon: the start, the list of tools, and `connect` up to a refused and a closed connection. No session with
+  a Mac was tried from there.
+- 1.0.0 ended at the first `connect` when the folder `rootshellVNC_rootshellVNC.bundle` was not next to it.
+
 ## 1.0.0 — 2026-12-26
 
 The first public version.

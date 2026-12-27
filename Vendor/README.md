@@ -28,5 +28,8 @@ Changes, for Standard mode with a Mac if nothing else is said:
 - `MacAuthenticator.requiresSRP` and `VNCConfiguration.requiresSRPForMacAuthentication`: type 33 only in its SRP mode. The
   request of that mode had fields that macOS 27.3.1 does not accept. The trials with other key derivations are gone, and
   the sizes that come from the server have limits.
+- No resources: `Localizable.xcstrings` is deleted, `Package.swift` does not name it, and `Sources/rootshellVNC/BundleModule.swift` stands in
+  for the `Bundle.module` that SwiftPM made for it. So the texts are the English ones in the code, and `macrein` is one file. The accessor of
+  SwiftPM ends the program when the bundle is missing.
 
 To run the tests of the library: `swift test --package-path Vendor/rootshell-vnc`.

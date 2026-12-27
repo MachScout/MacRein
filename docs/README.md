@@ -21,4 +21,4 @@ Written once, with the date of that day, and not updated afterwards. Specificati
 `results/`, each as `YYYY-MM-DD-topic.md`.
 
 - Design: [first version](design/2026-12-26-first-version.md)
-- Results: [version 1.0.0](results/2026-12-26-version-1.0.md), [macOS 27.3.1](results/2026-12-26-macos-27.3.1.md)
+- Results: [version 1.1.0](results/2026-12-27-version-1.1.md), [version 1.0.0](results/2026-12-26-version-1.0.md), [macOS 27.3.1](results/2026-12-26-macos-27.3.1.md)
