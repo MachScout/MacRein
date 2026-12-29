@@ -384,10 +384,25 @@ public struct VNCConfiguration: Sendable {
     /// Valid range is 1...120; values outside this range are clamped.
     public var targetFrameRate: Int
 
+    /// Require SRP when Mac Authentication (security type 33) is selected.
+    /// Defaults to `false`. When enabled, a failed SRP login ends the attempt
+    /// without retrying in plain mode.
+    ///
+    /// This setting leaves security type selection to ``securityPolicy``.
+    /// With `.automatic`, the session can use another type if 33 is unavailable.
+    /// To require type 33 with SRP, set both options before connecting.
+    ///
+    /// ```swift
+    /// configuration.securityPolicy = .macAuthentication
+    /// configuration.requiresSRPForMacAuthentication = true
+    /// ```
+    public var requiresSRPForMacAuthentication = false
+
     /// The shortest time between two updates that a Mac is asked for in
     /// Standard mode, in milliseconds. ``targetFrameRate`` paces only what is
-    /// presented here; this keeps the Mac from sending more. 0, the default,
-    /// is as fast as it can. Read when a connection is made.
+    /// presented here; this makes the Mac send less. The Mac takes it as a
+    /// hint: macOS 27.3.1 stays at some 8 updates a second or more. 0, the
+    /// default, is as fast as it can. Read when a connection is made.
     public var standardUpdateIntervalMilliseconds = 0
 
     /// Whether a Standard session may only go on with a stream that the server
@@ -397,11 +412,6 @@ public struct VNCConfiguration: Sendable {
     /// clipboard and files that come before the encryption are not used. High Performance
     /// sessions ignore it. Read when a connection is made.
     public var requireStreamEncryption = false
-
-    /// Whether security type 33 logs in with SRP only. Its plain mode, the
-    /// default, sends a login that macOS accepts again from whoever recorded
-    /// it. There is no way back to the plain mode when SRP fails.
-    public var requiresSRPForMacAuthentication = false
 
     /// Whether to enable protocol tracing for debugging.
     ///

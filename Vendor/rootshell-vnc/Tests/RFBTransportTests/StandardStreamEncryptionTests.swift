@@ -2,7 +2,7 @@ import CommonCrypto
 import Foundation
 import os
 import RFBProtocol
-import rootshellVNC
+@testable import rootshellVNC
 import XCTest
 @testable import RFBTransport
 
@@ -18,6 +18,31 @@ final class StandardStreamEncryptionTests: XCTestCase {
             0x12, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
         ]))
         XCTAssertEqual(Self.decryptReceived, Data([0x12, 0x00, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00]))
+    }
+
+    func testFullRefreshSkipsEncryptedRecordAlreadyPartlyBuffered() async throws {
+        let mac = try await EncryptedMac.start(reply: .keyOnly, answersAtOnce: false)
+        let sender = try AppleComCryptionChannel(key: EncryptedMac.streamKey, iv: EncryptedMac.streamIV)
+        let fill = Self.framebufferUpdate(
+            encoding: Encoding.tight.rawValue, width: 1920, height: 1080, payload: Data([0x80, 1, 2, 3]))
+        var old = Data()
+        let next = try sender.appendFramedRecords(of: fill, firstPacketID: 0, to: &old)
+        var fresh = Data()
+        _ = try sender.appendFramedRecords(of: fill, firstPacketID: next, to: &fresh)
+
+        // The key update and the start of an older encrypted record share a read.
+        await mac.connection.enqueueServerBytes(mac.reply + old.prefix(5))
+        try await mac.connected()
+        try await mac.session.requestFullFramebuffer()
+        await mac.connection.enqueueServerBytes(old.dropFirst(5))
+        try await mac.waitFor(["encrypted", "update 7"])
+        let hasBase = await mac.session.hasFullFramebufferBase
+        XCTAssertFalse(hasBase)
+        await mac.connection.enqueueServerBytes(fresh)
+        try await mac.waitFor(["update 7", "update 7"])
+        let received = await mac.session.hasFullFramebufferBase
+        XCTAssertTrue(received)
+        await mac.session.disconnect()
     }
 
     func testMacSwitchesBothDirectionsAfterKeyUpdate() async throws {
@@ -371,6 +396,7 @@ final class StandardStreamEncryptionTests: XCTestCase {
 /// advertises 1103, for the key replies) at once or on `answer()`.
 private struct EncryptedMac {
     enum Reply {
+        case keyOnly
         /// Key update, then one raw update split across two encrypted records.
         case keyUpdate
         /// Key update and a raw rect in one plaintext update, then an
@@ -419,6 +445,7 @@ private struct EncryptedMac {
                 encoding: 1103,
                 payload: Tests.keyUpdate(key: streamKey, iv: streamIV, sessionKey: sessionKey))
             switch kind {
+            case .keyOnly: return update(keyRect)
             case .keyUpdate: return update(keyRect) + encryptedUpdate
             case .keyWithPixels: return update(keyRect, pixelRect) + encryptedUpdate
             case .pixelsThenKey: return update(pixelRect, keyRect) + encryptedUpdate
@@ -851,7 +878,203 @@ final class StreamEncryptionAttackTests: XCTestCase {
         XCTAssertFalse(wire.events.withLock { $0 }.contains("verified"))
     }
 
+    func testHighPerformanceRefusesOwnFirstRecordOnCurrentAndPreviousChannels() async throws {
+        for rekey in [false, true] {
+            let wire = await Wire(commands: [], encodings: [.appleH264, .mediaStreamOffer, .raw])
+            try await wire.connect()
+            let sessionKey = try XCTUnwrap(wire.sessionKey)
+            let first = EncryptedMac.rect(encoding: 1103, payload: Script.keyUpdate(
+                key: EncryptedMac.streamKey, iv: EncryptedMac.streamIV, sessionKey: sessionKey))
+            let second = EncryptedMac.rect(encoding: 1103, payload: Script.keyUpdate(
+                key: Data(repeating: 7, count: 16), iv: Data(repeating: 9, count: 16),
+                sessionKey: sessionKey))
+
+            // The answer is plaintext. Loop back the first encrypted write
+            // after it. Two offers in the same update move that channel to
+            // the previous slot before the media reader gets the record.
+            let answer = AppleMediaStreamAnswer(streamID: 1, accepted: true).wireBytes()
+            let writes = OSAllocatedUnfairLock(initialState: 0)
+            await wire.connection.setOnSend { data in
+                writes.withLock { count in
+                    if count == 0 && data != answer { return nil }
+                    count += 1
+                    return count == 2 ? data : nil
+                }
+            }
+            await wire.connection.enqueueServerBytes(
+                rekey ? EncryptedMac.update(first, second) : EncryptedMac.update(first))
+            try await wire.waitFor("refused: the server sent this viewer's own encrypted data back")
+            try await wire.waitFor("disconnected")
+        }
+    }
+
     // MARK: - Reconnect
+
+    @MainActor
+    func testMediaRecoveryDeclinedWhileRefusedTransportIsClosing() async throws {
+        try await assertMediaRecoveryDeclined(bandwidth: .full)
+        try await assertMediaRecoveryDeclined(bandwidth: .constrained)
+    }
+
+    @MainActor
+    private func assertMediaRecoveryDeclined(bandwidth: AppleMediaBandwidthProfile) async throws {
+        let connection = await Wire(commands: []).connection
+        let refusal = VNCProtocolError.encryptionRefused("test refusal")
+        let dials = OSAllocatedUnfairLock(initialState: 0)
+        var configuration = VNCConfiguration(
+            videoQualityMode: .adaptive,
+            reconnectionPolicy: VNCReconnectionPolicy(maximumAttempts: 1, initialDelay: 0))
+        configuration.highPerformanceBandwidth = bandwidth
+        configuration.datagramProvider = { _, _, _ in throw VNCProtocolError.connectionClosed }
+        configuration.transportProvider = { _, _ in
+            guard dials.withLock({ $0 += 1; return $0 }) == 1 else {
+                throw VNCProtocolError.ioError("unexpected redial")
+            }
+            return connection
+        }
+        let session = VNCSession(configuration: configuration)
+        defer { session.disconnect() }
+        try await session.connect(credentials: VNCCredentials(
+            host: "mac.test", port: 5900, password: "p", username: "u"))
+        for _ in 0..<1000 where !session.connectionState.isConnected {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(session.connectionState.isConnected)
+        XCTAssertEqual(session.configuration.videoQualityMode, .adaptive)
+
+        // Hold close() until the event consumer sees the refusal. The read
+        // task is cancelled during teardown, so wait in an independent task.
+        await connection.setOnClose { [weak session] in
+            await Task { @MainActor in
+                guard let session else { return XCTFail("lost session") }
+                for _ in 0..<1000 where session.lastError != refusal {
+                    try? await Task.sleep(for: .milliseconds(5))
+                }
+                XCTAssertEqual(session.lastError, refusal)
+                XCTAssertFalse(session.connectionState.isConnected)
+                session.forceMediaBootstrapReconnect(reason: "watchdog during close")
+                XCTAssertFalse(session.stepDownHighPerformance(reason: "media unavailable"))
+            }.value
+        }
+        await connection.finishServerStream(throwing: refusal)
+        for _ in 0..<1000 {
+            if case .failed = session.connectionState { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(dials.withLock { $0 }, 1)
+        XCTAssertEqual(session.configuration.highPerformanceBandwidth, bandwidth)
+        XCTAssertEqual(session.configuration.videoQualityMode, .adaptive)
+        XCTAssertNil(session.highPerformanceFallbackReason)
+        XCTAssertEqual(session.connectionState, .failed(refusal.localizedDescription))
+    }
+
+    @MainActor
+    func testRefusalSurvivesPendingWriteFailingDuringClose() async throws {
+        try await assertEstablishedSessionRefusal(
+            policy: VNCReconnectionPolicy(maximumAttempts: 1, initialDelay: 0),
+            pendingWrite: true)
+    }
+
+    @MainActor
+    func testRefusalIsReportedWithRecoveryDisabledOrNoAttempts() async throws {
+        try await assertEstablishedSessionRefusal(policy: VNCReconnectionPolicy(isEnabled: false))
+        try await assertEstablishedSessionRefusal(policy: VNCReconnectionPolicy(maximumAttempts: 0))
+    }
+
+    @MainActor
+    private func assertEstablishedSessionRefusal(
+        policy: VNCReconnectionPolicy, pendingWrite: Bool = false, line: UInt = #line
+    ) async throws {
+        let wire = await Wire { key, _ in try! Self.keyThenPixels(key) }
+        let connection = wire.connection
+        let refusal = VNCProtocolError.encryptionRefused("test refusal")
+        let dials = OSAllocatedUnfairLock(initialState: 0)
+        var configuration = VNCConfiguration(
+            enableHighPerformanceMode: false, videoQualityMode: .standard,
+            reconnectionPolicy: policy)
+        configuration.transportProvider = { _, _ in
+            guard dials.withLock({ $0 += 1; return $0 }) == 1 else {
+                throw VNCProtocolError.ioError("unexpected redial")
+            }
+            return connection
+        }
+        let session = VNCSession(configuration: configuration)
+        defer { session.disconnect() }
+        try await session.connect(credentials: VNCCredentials(
+            host: "mac.test", port: 5900, password: "p", username: "u"))
+        for _ in 0..<1000 where !session.connectionState.isConnected {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(session.connectionState.isConnected, line: line)
+        if pendingWrite {
+            // Let the read loop finish its initial update requests before
+            // holding writes, or it could block on a send instead of reading.
+            for _ in 0..<1000 {
+                if await connection.hasPendingRead { break }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            guard await connection.hasPendingRead else {
+                return XCTFail("read loop never reached the next read", line: line)
+            }
+            // Complete the failed write between the read error and .disconnected.
+            // Waiting for the input pump makes the ordering deterministic.
+            await connection.setOnClose { [weak connection, weak session] in
+                await connection?.releaseSends()
+                await session?.flushPendingInput()
+            }
+            await connection.holdSends()
+            session.sendKeyEvent(downFlag: true, key: 0x61)
+            for _ in 0..<1000 {
+                if await connection.heldSendCount > 0 { break }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            let held = await connection.heldSendCount
+            XCTAssertEqual(held, 1, line: line)
+        }
+        await connection.finishServerStream(throwing: refusal)
+        for _ in 0..<1000 {
+            if case .failed = session.connectionState { break }
+            if session.connectionState == .disconnected { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(dials.withLock { $0 }, 1, line: line)
+        XCTAssertEqual(session.lastError, refusal, line: line)
+        XCTAssertEqual(session.getDiagnostics().lastError, refusal, line: line)
+        XCTAssertEqual(session.connectionState, .failed(refusal.localizedDescription), line: line)
+    }
+
+    @MainActor
+    func testARefusalIsNotDialedAgain() async throws {
+        let good = await Wire { key, _ in try! Self.keyThenPixels(key) }
+        let forged = await Wire { _, _ in Self.wrappedKeyUpdate(Data(repeating: 0x5a, count: 32)) }
+        let dials = OSAllocatedUnfairLock(initialState: 0)
+        var configuration = VNCConfiguration(
+            enableHighPerformanceMode: false, videoQualityMode: .standard,
+            reconnectionPolicy: VNCReconnectionPolicy(maximumAttempts: 3, initialDelay: 0.01))
+        configuration.transportProvider = { _, _ in
+            dials.withLock { $0 += 1; return $0 } == 1 ? good.connection : forged.connection
+        }
+        let session = VNCSession(configuration: configuration)
+        try await session.connect(credentials: VNCCredentials(
+            host: "mac.test", port: 5900, password: "p", username: "u"))
+        // connect() returns before the session has read the event for it.
+        for _ in 0..<1000 where !session.connectionState.isConnected {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(session.connectionState.isConnected)
+
+        await good.connection.finishServerStream()
+        for _ in 0..<1000 {
+            if case .failed = session.connectionState { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let refusal = VNCProtocolError.encryptionRefused(Self.replay)
+        XCTAssertEqual(session.connectionState, .failed(refusal.localizedDescription))
+        XCTAssertEqual(session.lastError, refusal)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(dials.withLock { $0 }, 2)
+        session.disconnect()
+    }
 
     @MainActor
     func testReconnectRefusesAStrippedCapability() async throws {
@@ -985,7 +1208,7 @@ final class StreamEncryptionAttackTests: XCTestCase {
             session = TransportSession(
                 host: "mac.test", port: 5900, password: "p", username: username,
                 preferredEncodings: encodings, connection: connection,
-                // High Performance wants one; no test gets as far as using it.
+                // These control-channel tests never need a real UDP socket.
                 datagramProvider: { _, _, _ in throw VNCProtocolError.connectionClosed },
                 requiresStreamEncryption: requires)
         }

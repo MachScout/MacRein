@@ -4,6 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Changed
+
+- rootshell-vnc is v0.1.64 now. A `screenshot` after a pause waits for a picture that the Mac made after the request, and does not take
+  one that was still on its way.
+
 ## 1.1.0 — 2026-12-27
 
 ### Changed
