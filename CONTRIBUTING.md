@@ -6,7 +6,7 @@ Bug reports, ideas and pull requests are welcome in [MachScout/MacRein](https://
 
 [Open an issue](https://github.com/MachScout/MacRein/issues/new/choose). A good bug report has:
 
-- the version of MacRein (`macrein --version`), and of macOS on both Macs;
+- the version of MacRein (`macrein --version`, or *About MacRein* in the app), and of macOS on both Macs;
 - what you did, what you expected and what happened;
 - the message of the error. Look through it first: it can hold names, addresses and paths.
 

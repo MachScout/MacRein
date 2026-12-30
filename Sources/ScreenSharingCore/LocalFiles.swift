@@ -1,7 +1,7 @@
 import Foundation
 
 /// Files of this Mac that go to the other one or come from it.
-enum LocalFiles {
+public enum LocalFiles {
     static func checkFolder(_ folder: URL) throws {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
@@ -9,7 +9,7 @@ enum LocalFiles {
         }
     }
 
-    static func checkSource(_ file: URL) throws {
+    public static func checkSource(_ file: URL) throws {
         guard let type = try? FileManager.default.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType else {
             throw ToolError("There is no file or folder \(file.path) on this Mac, or it cannot be read.")
         }
@@ -26,7 +26,7 @@ enum LocalFiles {
     }
 
     /// Replaces nothing: a name that is taken gets a number, as in Finder.
-    static func move(_ file: URL, into folder: URL) throws -> URL {
+    public static func move(_ file: URL, into folder: URL) throws -> URL {
         let name = file.lastPathComponent as NSString
         var target = folder.appendingPathComponent(file.lastPathComponent)
         var number = 2

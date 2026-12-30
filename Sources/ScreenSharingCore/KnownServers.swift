@@ -7,8 +7,10 @@ public actor KnownServers {
     public init(folder: ConfigFolder) { self.folder = folder }
 
     /// Prints the fingerprint without `SHA256:` in a terminal of the Mac itself.
+    /// The first wait is long because a Mac that has just started answers slowly
+    /// and loses what comes before its greeting: the result is then wrong.
     public static let commandOnTheMac = #"""
-        { printf 'RFB 003.889\n'; sleep 1; printf '!\0\0\0\n\1\0RSA1\0\0\0\0'; sleep 1; } | nc localhost 5900 | tail -c 295 | head -c 294 | openssl dgst -sha256 -binary | base64
+        { printf 'RFB 003.889\n'; sleep 5; printf '!\0\0\0\n\1\0RSA1\0\0\0\0'; sleep 1; } | nc localhost 5900 | tail -c 295 | head -c 294 | openssl dgst -sha256 -binary | base64
         """#
 
     public static func fingerprint(ofKey der: Data) -> String {

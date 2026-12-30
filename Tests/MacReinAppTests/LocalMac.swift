@@ -1,0 +1,1 @@
+../ScreenSharingCoreTests/LocalMac.swift

@@ -33,6 +33,23 @@ let package = Package(
                 "ScreenSharingCore",
                 .product(name: "MCP", package: "swift-sdk"),
             ]),
+        // scripts/build-app.sh puts it into a bundle.
+        .executableTarget(
+            name: "MacReinApp",
+            dependencies: [
+                "ScreenSharingCore",
+                .product(name: "rootshellVNC", package: "rootshell-vnc"),
+                .product(name: "RFBProtocol", package: "rootshell-vnc"),
+            ]),
+        // The pretended Mac in it is a link to that of the other tests.
+        .testTarget(
+            name: "MacReinAppTests",
+            dependencies: [
+                "MacReinApp", "ScreenSharingCore",
+                .product(name: "BigInt", package: "BigInt"),
+                .product(name: "RFBTransport", package: "rootshell-vnc"),
+                .product(name: "RFBProtocol", package: "rootshell-vnc"),
+            ]),
         .testTarget(
             name: "ScreenSharingCoreTests",
             dependencies: [

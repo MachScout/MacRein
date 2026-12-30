@@ -402,7 +402,8 @@ public struct VNCConfiguration: Sendable {
     /// Standard mode, in milliseconds. ``targetFrameRate`` paces only what is
     /// presented here; this makes the Mac send less. The Mac takes it as a
     /// hint: macOS 27.3.1 stays at some 8 updates a second or more. 0, the
-    /// default, is as fast as it can. Read when a connection is made.
+    /// default, is as fast as it can. Read when a connection is made; for a
+    /// live one use ``VNCSession/setStandardUpdateInterval(milliseconds:)``.
     public var standardUpdateIntervalMilliseconds = 0
 
     /// Whether a Standard session may only go on with a stream that the server

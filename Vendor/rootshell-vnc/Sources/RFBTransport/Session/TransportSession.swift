@@ -509,7 +509,7 @@ public actor TransportSession {
     private var appleAutoUpdateRefreshTask: Task<Void, Never>?
     /// The shortest time between two updates that the server is asked for in
     /// the type-9 subscription of Standard mode; 0 is as fast as it can.
-    private let autoUpdateIntervalMilliseconds: Int32
+    private var autoUpdateIntervalMilliseconds: Int32
     /// While true, the type-9 subscription tells the server to send nothing.
     private var framebufferUpdatesPaused = false
     private var subscriptionIntervalMilliseconds: Int32 {
@@ -1910,6 +1910,24 @@ public actor TransportSession {
         return true
     }
 
+    /// Ask an Apple server for another shortest time between two updates, in
+    /// milliseconds; 0 is as fast as it can. During a pause nothing is sent,
+    /// and the resume asks for the new interval. Returns false without a
+    /// type-9 subscription.
+    @discardableResult
+    public func setAutoUpdateInterval(milliseconds: Int32) async throws -> Bool {
+        let interval = max(0, milliseconds)
+        guard canPauseFramebufferUpdates else { return false }
+        // Compared at the write's turn, for the same reason as a pause.
+        try await sendClientPayload { [self] in
+            guard canPauseFramebufferUpdates else { throw VNCProtocolError.connectionClosed }
+            guard autoUpdateIntervalMilliseconds != interval, !framebufferUpdatesPaused else { return Data() }
+            return appleAutoFrameUpdateMessage(intervalMilliseconds: interval)
+        }
+        autoUpdateIntervalMilliseconds = interval
+        return true
+    }
+
     /// Ask for the whole picture once. `isFullFramebufferPending` stays true
     /// until fresh pixels cover every display and their refinements are decoded.
     public func requestFullFramebuffer() async throws {
@@ -2765,7 +2783,7 @@ public actor TransportSession {
         // This is only the viewer's display label. Keep it deterministic and
         // platform-neutral so the wire request is identical on macOS,
         // Mac Catalyst, iPhone, and iPad.
-        let clientName = Data("rootshell".utf8)
+        let clientName = Data("MacRein".utf8)
         request.replaceSubrange(10..<(10 + clientName.count), with: clientName)
         try await sendControlChannel(request)
 

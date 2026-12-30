@@ -1,5 +1,8 @@
 # Security
 
+This is about `macrein` alone and the connection itself. [MacRein.app](app.md) keeps passwords and keys in its own part of the Keychain, and asks
+a person to compare a key.
+
 What this protects against, and what not: [THREAT-MODEL.md](../../THREAT-MODEL.md).
 
 - **Password.** It is in the login Keychain of this Mac. The login uses only Mac Authentication (security type 33) in its SRP mode: the
@@ -22,7 +25,7 @@ Mac itself this asks its own Screen Sharing for the key, without a login, and pr
 key that macOS makes):
 
 ```bash
-{ printf 'RFB 003.889\n'; sleep 1; printf '!\0\0\0\n\1\0RSA1\0\0\0\0'; sleep 1; } | nc localhost 5900 | tail -c 295 | head -c 294 | openssl dgst -sha256 -binary | base64
+{ printf 'RFB 003.889\n'; sleep 5; printf '!\0\0\0\n\1\0RSA1\0\0\0\0'; sleep 1; } | nc localhost 5900 | tail -c 295 | head -c 294 | openssl dgst -sha256 -binary | base64
 ```
 
 | Command | What it does |

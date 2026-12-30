@@ -1,9 +1,8 @@
-import Darwin
-import Foundation
+import AppKit
 import MCP
 import ScreenSharingCore
 
-let version = "1.1.0"
+let version = "2.0.0"
 let usage = """
     MacRein: an MCP server for the Screen Sharing built into macOS.
 
@@ -161,8 +160,32 @@ func serve() async throws {
     try result.get()
 }
 
+/// Inside of MacRein.app this program is only its relay. The profiles and
+/// passwords of the command line are not touched then.
+func relay(in app: URL, _ arguments: [String]) throws {
+    switch arguments {
+    case []: break
+    case ["--version"]: return print(version)
+    default: throw ToolError("This macrein belongs to \(app.lastPathComponent) and only serves MCP. Use the windows of MacRein for all else.")
+    }
+    guard let place = AgentPlace.shared() else { throw ToolError("This build of MacRein.app has no place to meet agents.") }
+    let home = ProcessInfo.processInfo.environment["MACREIN_HOME"]
+    try Relay(at: place, check: Peer.isOurs(Peer.app)) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        (configuration.activates, configuration.addsToRecentItems) = (false, false)
+        configuration.arguments = ["--background"]
+        if let home, !home.isEmpty { configuration.environment = ["MACREIN_HOME": home] }
+        // If this fails, nobody answers in time, and that is said.
+        NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+    }.run()
+}
+
 let arguments = Array(CommandLine.arguments.dropFirst())
 do {
+    if let program = Bundle.main.executableURL, let app = Relay.application(of: program) {
+        try relay(in: app, arguments)
+        exit(0)
+    }
     // Only the default folder: with MACREIN_HOME the person has chosen another.
     if (ProcessInfo.processInfo.environment["MACREIN_HOME"] ?? "").isEmpty { try ConfigFolder().takeOver() }
     if arguments.isEmpty { try await serve() } else { try await runCommand(arguments) }

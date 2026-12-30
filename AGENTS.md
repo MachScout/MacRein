@@ -1,7 +1,7 @@
 # Rules for work on MacRein
 
-MacRein is an MCP server for the Screen Sharing that is built into macOS. One program, `macrein`; nothing is installed on the other Mac,
-and there is no daemon.
+MacRein is an app and an MCP server for the Screen Sharing that is built into macOS. MacRein.app is for a person and their agents, and has the
+server inside; `macrein` is the server alone, one file. Nothing is installed on the other Mac, and there is no daemon.
 
 These rules are for people and for coding agents alike. `CLAUDE.md` only points here.
 
@@ -11,6 +11,7 @@ These rules are for people and for coding agents alike. `CLAUDE.md` only points 
 |---|---|
 | `Sources/macrein/` | The program: command line and MCP over standard input and output |
 | `Sources/ScreenSharingCore/` | Everything else: profiles, Keychain, keys, connection, tools |
+| `Sources/MacReinApp/`, `App/` | MacRein.app: its windows and models; what goes into the bundle |
 | `Tests/` | Unit tests. No Mac, network or Keychain involved |
 | `Vendor/rootshell-vnc/` | The library for the protocol, a changed copy. `Vendor/README.md` lists the changes |
 | `scripts/` | Build, test, check, live tests, release |

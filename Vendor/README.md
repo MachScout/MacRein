@@ -14,11 +14,15 @@ Changes, for Standard mode with a Mac if nothing else is said:
 - `VNCConfiguration.requireStreamEncryption`, off by default: a connection, also an automatic reconnect, fails with
   `VNCProtocolError.encryptionRefused` when the server does not start encryption, and is not tried again by itself. High Performance
   ignores it. `encryptionNotStarted` is the same for a first update without a stream key, so that an app can tell it from the others.
+  A reconnect that is refused for this is tried again once, if the session was encrypted before.
 - `VNCSession.isStreamEncryptionVerified`: the server has sent an encrypted record, so it has the key.
 - With `requireStreamEncryption`, only the stream key and the layout of the displays are used of what comes before the encryption.
 - `startDownload(paths:)` takes only what was asked for: an item with another name, or a second one, ends its session.
   `requestedName(ofPath:)` tells the name.
 - On macOS every downloaded item gets `com.apple.quarantine` as soon as it is made. If that fails, the items are deleted.
+- `VNCSession.setStandardUpdateInterval(milliseconds:)` and `TransportSession.setAutoUpdateInterval(milliseconds:)`: another interval of the
+  updates for a live connection. The library itself reads it only when it connects.
+- The viewer calls itself MacRein: the other Mac shows this name when it asks its user.
 - No resources: `Localizable.xcstrings` is deleted, `Package.swift` does not name it, and `Sources/rootshellVNC/BundleModule.swift` stands in
   for the `Bundle.module` that SwiftPM made for it. So the texts are the English ones in the code, and `macrein` is one file. The accessor of
   SwiftPM ends the program when the bundle is missing.

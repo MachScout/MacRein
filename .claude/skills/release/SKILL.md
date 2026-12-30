@@ -10,7 +10,7 @@ Publishing can't be taken back. The owner says which version, and says yes again
 
 ## 1. Prepare, in a branch `release/<version>`
 
-1. The version in `Sources/macrein/main.swift`.
+1. The version in `Sources/macrein/main.swift`. The app gets the same one.
 2. `CHANGELOG.md`: what stands under *Unreleased* becomes `## <version> — <date>`. These are also the notes of the release. Write what a user
    notices, and what is known not to work.
 3. `README.md` and the guides say what this version does.
@@ -28,12 +28,16 @@ git push origin master release/<version>
 ## 3. Pack
 
 ```bash
-NOTARY_PROFILE=<profile> scripts/release.sh
+MACREIN_PROFILE=<file> NOTARY_PROFILE=<profile> scripts/release.sh
 ```
 
-It refuses changes that are not committed, and packs `build/release/macrein-<version>.zip`. Then wait 10 minutes: macOS
-remembers for some minutes that Apple did not know the program yet, and blocks it. Try the ZIP itself: unpack it into a new folder,
-`macrein --version`, and `connect` and `screenshot` against a test Mac.
+It refuses changes that are not committed, and packs two files into `build/release`: `MacRein-app-<version>.zip`, the app with a stapled
+ticket, and `macrein-<version>.zip`, the program alone. `MACREIN_PROFILE` is the provisioning profile of the app for Developer ID; it stays
+outside of the repository. With `--no-upload` nothing goes to Apple: that is a trial, and `publish.sh` does not take its files.
+
+Then wait 10 minutes: macOS remembers for some minutes that Apple did not know the program yet, and blocks it. Try the ZIPs themselves, on
+macOS 15 and on the newest one, and on a Mac with Intel if there is one (never with `arch -x86_64` on Apple silicon): unpack them into a new folder, open the app, `macrein --version`, and `connect` and `screenshot` against a
+test Mac with both.
 
 ## 4. Publish
 

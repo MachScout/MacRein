@@ -1,6 +1,6 @@
 # Threat model
 
-For version 1.0. How the protection works in detail: [Security](docs/guide/security.md).
+For version 2.0. What stands before *MacRein.app* is about `macrein` alone. How the protection works in detail: [Security](docs/guide/security.md).
 
 ```
  agent ── stdio ── macrein ── network ── Screen Sharing of the remote Mac
@@ -44,6 +44,50 @@ For version 1.0. How the protection works in detail: [Security](docs/guide/secur
 
 - Size. A hostile Mac can fill the disk or the memory, or stop MacRein with broken data.
 - What files contain, and what is on the screen.
+
+### MacRein.app
+
+The app shows a remote Mac to a person, and lets agents use it by the rules of that person. Agents are off until the person turns them on.
+
+| Attempt | Answer |
+|---|---|
+| Another program reads the saved passwords | They are in the data protection keychain, in a group that only programs of the same developer with a profile can open |
+| A Mac answers with another key | Refused before the login. The person has to forget the old key and compare the new one |
+| A key is accepted without a look | The button works only when the pasted answer of the Mac is the same, or the person says that they compared it. It never works after a different answer |
+| A password goes to another address | A changed user, address or port needs its password again, and a changed address or port its key too |
+| The remote Mac changes the clipboard here | It can't. Text goes in either direction only when the person asks for it |
+
+Agents:
+
+| Attempt | Answer |
+|---|---|
+| A false `macrein` connects to the app, or a false app waits for `macrein` | Each side checks the signature and name of the other process before it sends anything. The app takes only the `macrein` inside of itself |
+| An agent uses a Mac that it should not | "Never" gives the same answer as a Mac that does not exist. "Ask" sends nothing to the Mac before the answer, and no answer is a no |
+| A question comes up while the person types, and a key answers it | The panel does not take the keyboard. Allowing takes ⌘Return, and not in the first moment; Return alone does nothing |
+| An agent goes on after Stop, under another name | Stop holds for the Mac, for all names, until the person allows agents again |
+| An agent reads what the person does | While the person has control, each call of the agent is refused, also a screenshot and the clipboard |
+| The list of what was done gives away secrets | It has no typed text, single keys, clipboard, pictures or contents of files. It does have names of files and shortcuts with Command or Control |
+| The app changes settings of an AI app unseen | The person chooses the file and sees the change first. Nothing else in the file changes |
+| An app in the sandbox reaches more than it needs | It can use the network, its own folders, Downloads, files that the person chooses, and the folder of `macrein` 1.x for the import. No other |
+| An agent adds a Mac on "Never" or "Ask" again, under another name and address | The same address is refused. The same key makes the new one wait until the person allows it, also when the key of the old one is learned later |
+| An agent changes a login of the person | It can only correct the login of a Mac that an agent added, at the same address, until the person has looked at it |
+| An agent uses a credential on a Mac where it should not | Each has its own list of Macs and is off until the person turns it on. "Ask me before each use" needs one yes for each time that the password is typed |
+| A password comes out in an answer, an error or the list of what was done | None of them has it, also not its length or a character that can't be typed. Errors about arguments name the argument and not its value |
+
+**Not covered:**
+
+- The name of an agent. It comes from the agent itself, and the question says so. Every program that you run can start the `macrein` in the app
+  and use a Mac with "Always".
+- Files here. `macrein` in the app reads and writes files with the rights of the AI app that started it, like `macrein` alone.
+- A program that controls the mouse and keyboard of this Mac. It can answer the question like you.
+- An administrator of this Mac, or a program that replaces the app.
+- What an agent does with a credential on the remote Mac. MacRein can't see which field has the focus. An agent that wants the password can have
+  it typed into a visible field, and read it in a screenshot or copy it. So save only test accounts that you can replace.
+- A password that an agent gave with `add_connection`. The AI app had it before MacRein and may keep it.
+- The same Mac under another address while the key of one of them is not known to MacRein yet.
+
+A build without a provisioning profile keeps passwords in the login Keychain and says so. Agents can't connect to it. The import leaves the data of 1.x in its place
+until the person chooses to delete it.
 
 ### What an agent sees
 

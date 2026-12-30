@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Version of MacRein
-      description: "`macrein --version`"
+      description: "`macrein --version`, or *About MacRein* in the app"
     validations: { required: true }
   - type: input
     id: systems

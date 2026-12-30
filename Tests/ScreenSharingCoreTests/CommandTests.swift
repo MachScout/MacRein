@@ -6,7 +6,7 @@ import Testing
 @Suite struct CommandTests {
     @Test func defaults() throws {
         #expect(try Command(tool: "connect", arguments: ["profile": "mac"])
-            == .connect(profile: "mac", session: .console))
+            == .connect(profile: "mac", session: nil))
         #expect(try Command(tool: "screenshot", arguments: [:]) == .screenshot(region: nil, scale: 1, format: .png))
         #expect(try Command(tool: "click", arguments: ["x": 3, "y": 4])
             == .click(PixelPoint(x: 3, y: 4), button: .left, count: 1))
@@ -119,5 +119,28 @@ import Testing
             }
         }
         #expect(Tools.all.count == 15)
+    }
+
+    /// A wrong argument is told without its value: one of them is a password.
+    @Test(arguments: ["name", "host", "port", "user", "password", "session", "read_only", "part", "x"])
+    func aWrongArgumentIsNotRepeated(_ wrong: String) throws {
+        let good: [String: Value] = ["name": "n", "host": "h", "user": "u", "password": "MARKER-1", "port": 5900, "session": "console", "read_only": false]
+        for bad in [Value.array(["MARKER-2"]), ["MARKER-3": "MARKER-4"], "MARKER-5"] {
+            for tool in ["add_connection", "type_credential"] {
+                var arguments = tool == "add_connection" ? good : ["name": "n", "part": "password"]
+                arguments[wrong] = bad
+                do {
+                    let command = try Command(tool: tool, arguments: arguments)
+                    var dumped = ""
+                    dump(command, to: &dumped)
+                    if tool == "add_connection" { for text in ["\(command)", dumped] { #expect(!text.contains("MARKER-1")) } }
+                } catch { #expect(!"\(error)".contains("MARKER") && !error.localizedDescription.contains("MARKER")) }
+            }
+        }
+    }
+
+    @Test func onlyTheAppHasTheToolsForCredentials() {
+        let new: Set = ["add_connection", "list_credentials", "type_credential"]
+        #expect(new.isDisjoint(with: Tools.all.map(\.name)) && new.isSubset(of: Tools.ofApp.map(\.name)))
     }
 }

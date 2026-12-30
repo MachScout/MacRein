@@ -55,6 +55,17 @@ public struct KeyCombination: Equatable, Sendable {
         }
         self.modifiers = modifiers
     }
+
+    /// Its name for a list that is kept, only with Command or Control: one key
+    /// after another, also with Shift or Option, can spell a password.
+    public var shortcutName: String? {
+        guard modifiers.contains(where: { [0xFFEB, 0xFFE3].contains($0) }) else { return nil }
+        let signs: [(UInt32, String)] = [(0xFFE3, "⌃"), (0xFFE7, "⌥"), (0xFFE1, "⇧"), (0xFFEB, "⌘")]
+        let name = Self.keyNames.filter { $0.value == key }.keys.max { ($0.count, $0) < ($1.count, $1) }
+        let code = key >= 0x0100_0000 ? key - 0x0100_0000 : key
+        let last = name ?? Unicode.Scalar(code).map { String($0).uppercased() } ?? "a key"
+        return signs.filter { modifiers.contains($0.0) }.map(\.1).joined() + (last.count > 1 ? " \(last.replacing("_", with: " "))" : last)
+    }
 }
 
 public enum Keysym {

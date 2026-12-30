@@ -1,10 +1,10 @@
 import Foundation
 import MCP
 
-public enum SessionChoice: String, CaseIterable, Sendable { case console, own }
+public enum SessionChoice: String, CaseIterable, Codable, Sendable { case console, own }
 public enum MouseButton: String, CaseIterable, Sendable {
     case left, middle, right
-    var mask: UInt8 {
+    public var mask: UInt8 {
         switch self {
         case .left: 1
         case .middle: 2
@@ -15,11 +15,19 @@ public enum MouseButton: String, CaseIterable, Sendable {
 public enum ScrollDirection: String, CaseIterable, Sendable { case up, down, left, right }
 public enum PictureFormat: String, CaseIterable, Sendable { case png, jpeg }
 
+/// What `type_credential` types.
+public enum CredentialPart: String, CaseIterable, Sendable { case userName = "user_name", password }
+
 /// A tool call with checked arguments.
 public enum Command: Equatable, Sendable {
-    case connect(profile: String, session: SessionChoice)
+    /// Without a session it is the usual one of the Mac.
+    case connect(profile: String, session: SessionChoice?)
     case acceptKey(profile: String, fingerprint: String)
     case disconnect
+    case listConnections
+    case addConnection(Profile, password: Secret, session: SessionChoice)
+    case listCredentials
+    case typeCredential(name: String, CredentialPart)
     case status
     case screenshot(region: PixelRect?, scale: Double, format: PictureFormat)
     case click(PixelPoint, button: MouseButton, count: Int)
@@ -36,15 +44,26 @@ public enum Command: Equatable, Sendable {
     /// Whether a read-only profile refuses it.
     public var changesRemote: Bool {
         switch self {
-        case .connect, .acceptKey, .disconnect, .status, .screenshot, .clipboardGet, .getFiles: false
-        case .click, .move, .drag, .scroll, .typeText, .key, .clipboardSet, .sendFiles: true
+        case .connect, .acceptKey, .disconnect, .listConnections, .addConnection, .listCredentials, .status, .screenshot, .clipboardGet,
+             .getFiles: false
+        case .click, .move, .drag, .scroll, .typeText, .typeCredential, .key, .clipboardSet, .sendFiles: true
         }
     }
+
+    var isTransfer: Bool {
+        switch self {
+        case .getFiles, .sendFiles: true
+        default: false
+        }
+    }
+
+    /// Clicks, keys and the clipboard. A change of control waits for its end.
+    var isInput: Bool { changesRemote && !isTransfer }
 
     /// Whether it does something on the Mac, or reads from it.
     var needsConnection: Bool {
         switch self {
-        case .connect, .acceptKey, .disconnect, .status: false
+        case .connect, .acceptKey, .disconnect, .listConnections, .addConnection, .listCredentials, .status: false
         default: true
         }
     }
@@ -59,10 +78,19 @@ public enum Command: Equatable, Sendable {
         case "connect":
             self = .connect(
                 profile: try a.string("profile"),
-                session: try a.choice("session", default: .console))
+                session: try a.optionalChoice("session"))
         case "accept_key":
             self = .acceptKey(profile: try a.string("profile"), fingerprint: try a.string("fingerprint"))
         case "disconnect": self = .disconnect
+        case "list_connections": self = .listConnections
+        case "add_connection":
+            // No error here may have a value in it: one of them is a password.
+            self = .addConnection(
+                Profile(name: try a.string("name"), host: try a.string("host"), port: UInt16(try a.integer("port", in: 1...65535, default: 5900)),
+                        user: try a.string("user"), readOnly: try a.flag("read_only")),
+                password: Secret(try a.string("password")), session: try a.choice("session", default: .console))
+        case "list_credentials": self = .listCredentials
+        case "type_credential": self = .typeCredential(name: try a.string("name"), try a.choice("part", default: nil))
         case "status": self = .status
         case "screenshot":
             self = .screenshot(
@@ -212,6 +240,20 @@ private struct Arguments {
             throw ToolError("\"\(name)\" of \(tool) has to be one of: \(all).")
         }
         return choice
+    }
+
+    mutating func flag(_ name: String) throws -> Bool {
+        guard let value = take(name) else { return false }
+        guard let flag = value.boolValue else { throw ToolError("\"\(name)\" of \(tool) has to be true or false.") }
+        return flag
+    }
+
+    mutating func optionalChoice<T>(_ name: String) throws -> T? where T: RawRepresentable & CaseIterable, T.RawValue == String {
+        guard let value = values[name], !value.isNull else {
+            values[name] = nil
+            return nil
+        }
+        return try choice(name, default: nil)
     }
 
     mutating func point(_ x: String, _ y: String) throws -> PixelPoint {

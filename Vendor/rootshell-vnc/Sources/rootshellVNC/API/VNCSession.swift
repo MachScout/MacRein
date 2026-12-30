@@ -1438,6 +1438,10 @@ public final class VNCSession {
     /// even if the host clears the public lastError in the meantime.
     @ObservationIgnored
     private var pendingEncryptionRefusal: VNCProtocolError?
+    /// Now and then a Mac sends its first update before it has handled the
+    /// request for encryption. Once an earlier connection was encrypted, a
+    /// reconnect that is refused for this is tried again, once.
+    private var mayRepeatUnencryptedReconnect = false
     /// The user logged out of a separate session on the Mac. A
     /// reconnect would log in again.
     @ObservationIgnored
@@ -1670,6 +1674,7 @@ public final class VNCSession {
         consecutiveMediaStreamRestarts = 0
         automaticRecoveryDeclined = false
         pendingEncryptionRefusal = nil
+        mayRepeatUnencryptedReconnect = false
         connectionState = .connecting
         guard generation == connectionGeneration else { throw CancellationError() }
         publishConnectionPhase(.connecting)
@@ -2648,6 +2653,17 @@ public final class VNCSession {
         return (try? await transport.setFramebufferUpdatesPaused(paused)) ?? false
     }
 
+    /// Change ``VNCConfiguration/standardUpdateIntervalMilliseconds`` of a live
+    /// connection, for example when somebody begins to watch it. Later
+    /// connections of this session, also automatic ones, use the new interval
+    /// too. False if there is no connection now or the server has no way to do it.
+    @discardableResult
+    public func setStandardUpdateInterval(milliseconds: Int) async -> Bool {
+        configuration.standardUpdateIntervalMilliseconds = milliseconds
+        guard let transport = transportSession, connectionState.isConnected else { return false }
+        return (try? await transport.setAutoUpdateInterval(milliseconds: Int32(clamping: milliseconds))) ?? false
+    }
+
     /// Request a fresh Standard picture. The timeout covers the request write,
     /// decoding and snapshot. On a continuously changing desktop, allow a
     /// decoded base after two seconds of waiting for refinement. Resume first
@@ -2897,6 +2913,7 @@ public final class VNCSession {
 
         case .standardStreamVerified:
             isStreamEncryptionVerified = true
+            mayRepeatUnencryptedReconnect = true
 
         case .displayInfo(let info):
             noteAppleServerProtocolObserved()
@@ -3853,6 +3870,15 @@ public final class VNCSession {
         diagnostics.lastError = error
     }
 
+    private func repeatsUnencryptedReconnect(after refusal: VNCProtocolError) -> Bool {
+        guard refusal == .encryptionNotStarted, mayRepeatUnencryptedReconnect,
+              configuration.reconnectionPolicy.maximumAttempts > 0 else { return false }
+        mayRepeatUnencryptedReconnect = false
+        automaticRecoveryDeclined = false
+        pendingEncryptionRefusal = nil
+        return true
+    }
+
     private func handleDisconnected() {
         logger.info("Disconnected")
         let separateSessionEnded = appleSeparateSessionEnded
@@ -3869,6 +3895,7 @@ public final class VNCSession {
 
         // A refusal is a failure even when automatic recovery is disabled.
         if !intentionallyDisconnected, let refusal {
+            if repeatsUnencryptedReconnect(after: refusal) { return scheduleReconnect() }
             connectionState = .failed(refusal.localizedDescription)
             return
         }
@@ -4870,7 +4897,7 @@ public final class VNCSession {
                         await transport.disconnect()
                     }
                     guard self.connectionGeneration == generation else { return }
-                    if !Self.isRetryableConnectionError(error) {
+                    if !Self.isRetryableConnectionError(error), !self.repeatsUnencryptedReconnect(after: error) {
                         self.cleanupTransport(clearCredentials: false)
                         guard self.connectionGeneration == generation else { return }
                         // A bad password or an unsupported version does not

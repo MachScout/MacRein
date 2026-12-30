@@ -1,34 +1,35 @@
 # MacRein
 
-MacRein is an [MCP](https://modelcontextprotocol.io) server that lets AI agents see and control macOS virtual machines and test Macs through
-the built-in Screen Sharing. There is no daemon, and nothing to install on the remote Mac.
+See and control other Macs through the Screen Sharing that is built into macOS: yourself, and with AI agents. Nothing is installed on the
+other Mac. There are two downloads:
+
+- **MacRein.app**, for you and your agents. A window for your Macs, with an [MCP](https://modelcontextprotocol.io) server inside. You decide which agent may use which Mac, watch
+  it, take control or stop it.
+- **`macrein`**, the MCP server alone. One file for the command line, without windows or questions: for scripts, and for Macs where nobody sits.
+
+Take the app if you are not sure. It needs nothing else.
 
 > [!WARNING]
-> MacRein has had no independent security review. An agent can control the remote Mac and copy files in both
+> MacRein has had no independent security review. An agent can control the other Mac and copy files in both
 > directions with your rights on this Mac. Use a Mac and an account that are only for tests.
 > [What it protects against, and what not](https://github.com/MachScout/MacRein/blob/master/THREAT-MODEL.md)
 
-## What it can do
-
-- **Screenshots:** the full screen or a region, with optional downscaling, as PNG or JPEG.
-- **Input:** click, drag, scroll, type text, press key combinations.
-- **Clipboard:** read and write text.
-- **Files:** copy files and folders in both directions by path, without Finder.
-- **Sessions:** share the current screen (`console`, the default) or log in to a separate one (`own`). If another user has the screen,
-  macOS asks them first.
-- **Low load:** the Mac is asked for few updates, and for none after 3 seconds without a call; the connection stays and input still works. In
-  [our test](https://github.com/MachScout/MacRein/blob/master/docs/results/2026-12-26-macos-27.3.1.md#traffic) with a page that always
-  moves, 15 idle seconds took 0.7 MB instead of 7.4 MB, and Screen Sharing on that Mac used about 0% CPU instead of 12% while paused.
-- **Security:** encrypted connections only, and only to a Mac whose key was accepted. The password is in your Keychain and is never sent.
-- **Read-only profiles:** `--read-only` refuses input, clipboard writes and uploads. Screenshots, clipboard reads and downloads still work.
-
 ## Quick start
 
-You need macOS 15 or later on this Mac, an MCP client that starts local servers (stdio), and a connection to the remote Mac (TCP port 5900).
+You need macOS 15 or later on this Mac. On the other Mac turn on *System Settings → General → Sharing → Screen Sharing* and allow the user.
 
-1. On the remote Mac turn on *System Settings → General → Sharing → Screen Sharing* and allow the user.
-2. Unpack the [release](https://github.com/MachScout/MacRein/releases), and open Terminal there. Or [build it](https://github.com/MachScout/MacRein/blob/master/docs/development.md).
-3. Add the Mac with its address and user. Before you accept its key,
+### MacRein.app
+
+1. Unpack `MacRein-app-<version>.zip` from the [releases](https://github.com/MachScout/MacRein/releases), and move MacRein to the Applications folder.
+2. Open it, choose **Add Mac**, and compare the key that it shows with the one of that Mac.
+3. For agents: turn them on in **Agent Access**, and add MacRein to Claude Code, Codex or another MCP client there.
+
+[Guide to the app](https://github.com/MachScout/MacRein/blob/master/docs/guide/app.md)
+
+### `macrein` alone
+
+1. Unpack `macrein-<version>.zip`, and open Terminal there.
+2. Add the Mac. Before you accept its key,
    [compare the fingerprint](https://github.com/MachScout/MacRein/blob/master/docs/guide/security.md#comparing-the-key) on the Mac itself.
 
    ```bash
@@ -37,39 +38,40 @@ You need macOS 15 or later on this Mac, an MCP client that starts local servers 
    ./macrein password set vm
    ```
 
-4. Let your MCP client start `macrein` without arguments. Many clients take this:
+3. Let your MCP client start `macrein` without arguments. Many clients take this:
 
    ```json
    {"mcpServers": {"macrein": {"command": "/path/to/macrein"}}}
    ```
 
 Then ask the agent to connect to `vm` and take a screenshot.
+[Setup](https://github.com/MachScout/MacRein/blob/master/docs/guide/setup.md)
 
-[Setup](https://github.com/MachScout/MacRein/blob/master/docs/guide/setup.md) ·
-[Tools and limits](https://github.com/MachScout/MacRein/blob/master/docs/guide/tools.md) ·
-[Security](https://github.com/MachScout/MacRein/blob/master/docs/guide/security.md) ·
-[All documents](https://github.com/MachScout/MacRein/blob/master/docs/README.md)
+## What agents can do
+
+- **Screen and input:** screenshots of all or a part, click, drag, scroll, type, key combinations.
+- **Clipboard and files:** text, and files and folders in both directions, without Finder.
+- **Sessions:** the screen that is on the Mac now, or a separate login. If another user has the screen, macOS asks them first.
+- **Only encrypted,** and only to a Mac whose key was accepted. The password is in your Keychain and is never sent.
+- **Low load:** nobody looks, no pictures. In
+  [our test](https://github.com/MachScout/MacRein/blob/master/docs/results/2026-12-26-macos-27.3.1.md#traffic) 15 idle seconds took 0.7 MB instead of 7.4 MB.
+
+[All tools and their limits](https://github.com/MachScout/MacRein/blob/master/docs/guide/tools.md)
 
 ## Limits
 
-- [Tested](https://github.com/MachScout/MacRein/blob/master/docs/results/2026-12-26-version-1.0.md) with macOS 13.6 and 27.3.1 in virtual
-  machines as the remote Mac. Versions between them should work, but were not tried.
-- Standard mode only: no sound, no High Performance, no choice of a single display.
-- The agent sees pixels. There is no Accessibility tree.
-- `type_text` refuses emoji; `clipboard_set` and `cmd+v` carry them.
+- The other Mac was macOS 13.6 (with 1.0.0) and 27.3.1, in virtual machines. With macOS 15 there, login and encryption worked, but we have not seen its picture.
+- Not tried on a Mac with Intel, though both downloads are built for it.
+- MacRein.app was tried with a test agent, not yet with Claude Code or Codex.
+- No sound, no High Performance mode, no choice of one display out of several. Agents see pixels, not the Accessibility tree.
 
-## Under the hood
+## More
 
-The protocol is spoken by a slightly changed copy of [rootshell-vnc](https://github.com/kitknox/rootshell-vnc) by Kit Knox.
-[The changes](https://github.com/MachScout/MacRein/blob/master/Vendor/README.md) are for less traffic, file transfer and a stricter connection.
-
-## Contributing
-
-Issues and pull requests are welcome: [how to](https://github.com/MachScout/MacRein/blob/master/CONTRIBUTING.md).
-
-## License
-
-[MIT](https://github.com/MachScout/MacRein/blob/master/LICENSE) ·
+[All documents](https://github.com/MachScout/MacRein/blob/master/docs/README.md) ·
+[Changes](https://github.com/MachScout/MacRein/blob/master/CHANGELOG.md) ·
+[Contributing](https://github.com/MachScout/MacRein/blob/master/CONTRIBUTING.md) ·
+[MIT license](https://github.com/MachScout/MacRein/blob/master/LICENSE) ·
 [Third-party notices](https://github.com/MachScout/MacRein/blob/master/THIRD_PARTY_NOTICES.txt)
 
-MacRein is not affiliated with Apple.
+The protocol is spoken by a [changed copy](https://github.com/MachScout/MacRein/blob/master/Vendor/README.md) of
+[rootshell-vnc](https://github.com/kitknox/rootshell-vnc) by Kit Knox. MacRein is not affiliated with Apple.

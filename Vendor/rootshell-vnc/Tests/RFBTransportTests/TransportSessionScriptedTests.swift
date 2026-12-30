@@ -2939,6 +2939,71 @@ final class TransportSessionScriptedTests: XCTestCase {
         await session.disconnect()
     }
 
+    func testUpdateIntervalChangesInALiveSubscription() async throws {
+        let connection = ScriptedRFBConnection()
+        await connection.enqueueServerBytes(Self.refreshScript())
+        let session = TransportSession(
+            host: "scripted.test", port: 5900, password: "",
+            preferredEncodings: Self.appleDCTEncodings,
+            autoUpdateIntervalMilliseconds: 200, connection: connection)
+        await session.setFramebufferUpdateSink { [weak session] _ in
+            Task { try? await session?.finishDirectFramebufferUpdate() }
+            return true
+        }
+        let beforeSubscription = try await session.setAutoUpdateInterval(milliseconds: 0)
+        XCTAssertFalse(beforeSubscription)
+        try await session.connect()
+        let subscribed = await Self.waitUntil { await session.canPauseFramebufferUpdates }
+        XCTAssertTrue(subscribed)
+        @Sendable func subscriptions(_ intervals: Int32...) -> Data {
+            intervals.reduce(into: Data()) { data, interval in
+                data.append(ClientMessage.appleAutoFramebufferUpdate(
+                    intervalMilliseconds: interval, x: 0, y: 0, width: 8, height: 8).serialize())
+            }
+        }
+        let activated = await Self.waitUntil {
+            await connection.sentBytes().range(of: subscriptions(200)) != nil
+        }
+        XCTAssertTrue(activated)
+
+        // A failed write leaves the old interval, so the same call sends it.
+        await connection.failNextSend()
+        do {
+            try await session.setAutoUpdateInterval(milliseconds: 0)
+            XCTFail("The failed write must be reported")
+        } catch VNCProtocolError.ioError { }
+        let before = await connection.sentBytes()
+        for _ in 0..<2 {
+            let changed = try await session.setAutoUpdateInterval(milliseconds: 0)
+            XCTAssertTrue(changed)
+        }
+        // A pause stays a pause, and its end asks for the newest interval.
+        try await session.setFramebufferUpdatesPaused(true)
+        try await session.setAutoUpdateInterval(milliseconds: 100)
+        try await session.setFramebufferUpdatesPaused(false)
+        try await session.setAutoUpdateInterval(milliseconds: -5)
+        let after = await connection.sentBytes()
+        XCTAssertEqual(after, before + subscriptions(0, -1, 100, 0))
+        await session.disconnect()
+    }
+
+    @MainActor
+    func testUpdateIntervalOfALiveViewerIsKeptForLaterConnections() async throws {
+        let connection = ScriptedRFBConnection()
+        let viewer = try await Self.connectedRefreshViewer(connection)
+        let before = await connection.sentBytes()
+        let changed = await viewer.setStandardUpdateInterval(milliseconds: 200)
+        XCTAssertTrue(changed)
+        XCTAssertEqual(viewer.configuration.standardUpdateIntervalMilliseconds, 200)
+        let after = await connection.sentBytes()
+        XCTAssertEqual(after, before + ClientMessage.appleAutoFramebufferUpdate(
+            intervalMilliseconds: 200, x: 0, y: 0, width: 8, height: 8).serialize())
+        viewer.disconnect()
+        let withoutConnection = await viewer.setStandardUpdateInterval(milliseconds: 0)
+        XCTAssertFalse(withoutConnection)
+        XCTAssertEqual(viewer.configuration.standardUpdateIntervalMilliseconds, 0)
+    }
+
     func testFullRefreshFallbackRequiresEveryBaseAndDecodeCredit() {
         let display = AppleDisplayInfo(
             displayIndex: 1, originX: 0, originY: 0, width: 16, height: 8, flags: 0)
@@ -3696,7 +3761,7 @@ final class TransportSessionScriptedTests: XCTestCase {
         request[2] = 0x00
         request[3] = 0x01
         request[8] = action
-        let clientName = Data("rootshell".utf8)
+        let clientName = Data("MacRein".utf8)
         request.replaceSubrange(10..<(10 + clientName.count), with: clientName)
         return request
     }

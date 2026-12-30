@@ -12,6 +12,17 @@
 | `get_files` | Copies files and folders from the other Mac: by `paths`, or those copied there with `option+cmd+c`. `folder` is where they go here |
 | `send_files` | Copies files and folders into `folder` on the other Mac, or into a new private folder in `/private/tmp` |
 
+Only in [MacRein.app](app.md):
+
+| Tool | What it does |
+|---|---|
+| `list_connections` | The Macs that agents may use, and what each one needs |
+| `add_connection` | Adds a Mac with a login that the user gave to the agent. Called again for the same Mac it corrects the login, until the person has looked at it |
+| `list_credentials` | Name, note and user name of the credentials that may be typed on the connected Mac |
+| `type_credential` | Types the `user_name` or the `password` of one into what has the focus there, without Return |
+
+There `connect` and `type_credential` can answer that the person has not answered yet: call them again.
+
 Coordinates are pixels of the framebuffer from the top left. A pixel of a screenshot is on the screen at
 `region.x + px / scale`, `region.y + py / scale`.
 
@@ -55,6 +66,7 @@ new picture and waits until it is sharp: under 0.1 s on a moving screen, about 0
 - `connect` takes some seconds, because the Mac drops input that comes too early.
 - `type_text` refuses emoji, which the Mac drops. Use `clipboard_set` and `cmd+v`.
 - Standard mode only: no High Performance, no sound, no choice of one display out of several.
+- Files can't be sent at the login window of a separate session.
 - A transfer of files that breaks is not taken up again, and can leave a file that is not whole. One that stands still for
   60 seconds is stopped.
 - `Sent.` means that the input went out. The protocol has no answer to it, so look at a screenshot.

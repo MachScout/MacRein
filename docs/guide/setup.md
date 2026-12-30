@@ -1,5 +1,7 @@
 # Setup
 
+This is for `macrein` alone, the MCP server as one file for the command line. [MacRein.app](app.md) has it inside and needs none of this.
+
 ## Requirements
 
 - On this Mac: macOS 15 or later.
@@ -10,7 +12,7 @@ picture nor input: screenshots are black, and `clipboard_set` says `Sent.` witho
 
 ## Install
 
-Unpack the ZIP from [Releases](https://github.com/MachScout/MacRein/releases) and put `macrein` where you like: it is one file and needs
+Unpack `macrein-<version>.zip` from the [releases](https://github.com/MachScout/MacRein/releases) and put `macrein` where you like: it is one file and needs
 nothing next to it. The first start needs the internet, because macOS asks Apple about the program. Or [build it yourself](../development.md). The commands below expect `macrein` in the `PATH`; the whole path works too.
 
 ## Add a Mac
