@@ -38,7 +38,7 @@ Files can't be sent at the login window of a separate session. There is no sound
 
 ## Let agents in
 
-Agents are off until you turn on **Let AI agents use MacRein** in *Agent Access*. For each Mac you choose:
+Agents are off until you turn on **Let AI agents use MacRein** in *Agent Access*. For each Mac you choose, and a new one starts with *Never*:
 
 | AI access | What happens |
 |---|---|

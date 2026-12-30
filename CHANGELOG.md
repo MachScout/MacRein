@@ -35,7 +35,7 @@ alone as before. Profiles, passwords and accepted keys of 1.x stay as they are, 
 ### Known limits
 
 - Not tried on a Mac with Intel, though both downloads are built for it.
-- The app was tried with a test agent, not yet with Claude Code or Codex.
+- The app was tried with a script that acts as an MCP client, not yet with Claude Code or Codex.
 - With macOS 15 on the other Mac, login and encryption worked, but we have not seen its picture.
 - Files can't be sent at the login window of a separate session.
 - No independent security review yet. Use it with Macs and accounts that are only for tests.
