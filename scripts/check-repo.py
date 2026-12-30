@@ -45,9 +45,12 @@ version = re.search(r'^let version = "([^"]+)"$', texts["Sources/macrein/main.sw
 if f"## {version} " not in texts["CHANGELOG.md"]: bad.append(f"CHANGELOG.md: nothing about {version}")
 
 # The libraries inside the program are named with their versions.
-for p in json.loads(texts["Package.resolved"])["pins"]:
-    if not re.search(rf"^{re.escape(p['identity'])} +{re.escape(p['state'].get('version', '?'))} ", texts["THIRD_PARTY_NOTICES.txt"], re.M | re.I):
-        bad.append(f"THIRD_PARTY_NOTICES.txt: {p['identity']} is {p['state'].get('version')} now")
+libraries = {p["identity"]: p["state"].get("version", "?") for p in json.loads(texts["Package.resolved"])["pins"]}
+copied = re.search(r"kitknox/rootshell-vnc\) v([0-9.]+)", texts["Vendor/README.md"])
+libraries["rootshell-vnc"] = copied[1] if copied else "?"
+for library, its in libraries.items():
+    if not re.search(rf"^{re.escape(library)} +{re.escape(its)} ", texts["THIRD_PARTY_NOTICES.txt"], re.M | re.I):
+        bad.append(f"THIRD_PARTY_NOTICES.txt: {library} is {its} now")
 
 
 def headings(text):

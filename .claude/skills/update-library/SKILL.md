@@ -16,7 +16,7 @@ description: Take a new version of rootshell-vnc into Vendor/ and keep the chang
    ```
 
 3. Solve conflicts so that every change in `Vendor/README.md` still holds. The strict checks of login, encryption and files must not get weaker.
-4. Write the new version and commit into `Vendor/README.md`, and new versions of dependencies into `THIRD_PARTY_NOTICES.txt`.
+4. Write the new version and commit into `Vendor/README.md`, and the version of the library and of its dependencies into `THIRD_PARTY_NOTICES.txt`.
 5. `scripts/check-repo.py`, `scripts/test.sh`, then the whole skill `live-checks`.
 
 A change that others can use too is offered to the author as a pull request, if the owner agrees. For a security problem
